@@ -20,7 +20,7 @@ Standalone libdns DNS provider for **HostUp** (hostup.se). Implements all four l
 
 ## Architecture
 
-Single-file Go module (~2530 lines total, ~1256 lines of tests):
+Single-file Go module (~2329 lines total, ~1057 lines of tests):
 
 | File | Lines | Purpose |
 |------|-------|---------|

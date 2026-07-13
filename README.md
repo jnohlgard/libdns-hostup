@@ -62,17 +62,20 @@ func main() {
 | CNAME| ✅   | ✅    |
 | MX   | ✅   | ✅    |
 | NS   | ✅   | ✅    |
-| PTR  | ✅   | ✅    |
-| SOA  | ✅   | ✅    |
-| SPF  | ✅   | ✅    |
+| PTR  | ✅   | ⚠️    |
+| SOA  | ✅   | ⚠️    |
+| SPF  | ✅   | ⚠️    |
 | SRV  | ✅   | ✅    |
 | TXT  | ✅   | ✅    |
 | CAA  | ✅   | ✅    |
 
+> ⚠️ PTR, SOA, and SPF records are read and written using generic `libdns.RR`
+> fallback — values are passed through as opaque strings without type-specific parsing.
+
 ## Features
 
 - **Zone resolution** — automatic zone name → ID resolution with in-memory caching
-- **Retry logic** — automatic retry on 429 (rate limit) and 5xx errors with exponential backoff
+- **Retry logic** — automatic retry on 429 (rate limit) and 5xx errors with linear backoff
 - **RFC 7807 errors** — structured error responses from HostUp API
 
 ## API Token
