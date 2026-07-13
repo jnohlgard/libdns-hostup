@@ -1,29 +1,84 @@
-DEVELOPER INSTRUCTIONS:
-=======================
+# HostUp Provider for libdns
 
-This repo is a template for developers to use when creating new [libdns](https://github.com/libdns/libdns) provider implementations.
+[![Go Reference](https://pkg.go.dev/badge/github.com/libdns/hostup.svg)](https://pkg.go.dev/github.com/libdns/hostup)
 
-Be sure to update:
+This package implements the [libdns interfaces](https://github.com/libdns/libdns) for [HostUp](https://hostup.se), allowing you to manage DNS records programmatically.
 
-- The package name
-- The Go module name in go.mod
-- The latest `libdns/libdns` version in go.mod
-- All comments and documentation, including README below and godocs
-- License (must be compatible with Apache/MIT)
-- All "TODO:"s is in the code
-- All methods that currently do nothing
+## Supported Interfaces
 
-**Please be sure to conform to the semantics described at the [libdns godoc](https://github.com/libdns/libdns).**
+- `RecordGetter` — list all records in a zone
+- `RecordAppender` — add new records
+- `RecordSetter` — set records (create or update existing)
+- `RecordDeleter` — delete records
 
-_Remove this section from the readme before publishing._
+## Usage
 
----
+```go
+package main
 
-\<PROVIDER NAME\> for [`libdns`](https://github.com/libdns/libdns)
-=======================
+import (
+    "context"
+    "fmt"
 
-[![Go Reference](https://pkg.go.dev/badge/test.svg)](https://pkg.go.dev/github.com/libdns/TODO:PROVIDER_NAME)
+    "github.com/libdns/hostup"
+    "github.com/libdns/libdns"
+)
 
-This package implements the [libdns interfaces](https://github.com/libdns/libdns) for \<PROVIDER\>, allowing you to manage DNS records.
+func main() {
+    provider := &hostup.Provider{
+        APIToken: "your-api-token",
+    }
 
-TODO: Show how to configure and use. Explain any caveats.
+    // List records
+    records, err := provider.GetRecords(context.Background(), "example.com")
+    if err != nil {
+        panic(err)
+    }
+    for _, r := range records {
+        rr := r.RR()
+        fmt.Printf("%s %s %s\n", rr.Type, rr.Name, rr.Data)
+    }
+
+    // Create a TXT record
+    created, err := provider.AppendRecords(context.Background(), "example.com", []libdns.Record{
+        libdns.TXT{
+            TTL:  3600,
+            Name: "_acme-challenge",
+            TXT:  "verification-token",
+        },
+    })
+    if err != nil {
+        panic(err)
+    }
+}
+```
+
+## Supported Record Types
+
+| Type | Read | Write |
+|------|------|-------|
+| A    | ✅   | ✅    |
+| AAAA | ✅   | ✅    |
+| CNAME| ✅   | ✅    |
+| MX   | ✅   | ✅    |
+| NS   | ✅   | ✅    |
+| PTR  | ✅   | ✅    |
+| SOA  | ✅   | ✅    |
+| SPF  | ✅   | ✅    |
+| SRV  | ✅   | ✅    |
+| TXT  | ✅   | ✅    |
+| CAA  | ✅   | ✅    |
+
+## Features
+
+- **Zone resolution** — automatic zone name → ID resolution with in-memory caching
+- **Retry logic** — automatic retry on 429 (rate limit) and 5xx errors with exponential backoff
+- **RFC 7807 errors** — structured error responses from HostUp API
+
+## API Token
+
+Obtain your API token from the [HostUp dashboard](https://hostup.se). Set it via the `APIToken` field on the `Provider` struct.
+
+## License
+
+MIT
