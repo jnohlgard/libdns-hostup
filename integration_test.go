@@ -13,8 +13,6 @@ import (
 	"github.com/libdns/libdns"
 )
 
-const testDomain = "peach-hat.se"
-
 func getTestToken(t *testing.T) string {
 	t.Helper()
 	token := os.Getenv("HOSTUP_API_TOKEN")
@@ -22,6 +20,15 @@ func getTestToken(t *testing.T) string {
 		t.Skip("HOSTUP_API_TOKEN not set, skipping integration test")
 	}
 	return token
+}
+
+func getTestDomain(t *testing.T) string {
+	t.Helper()
+	domain := os.Getenv("HOSTUP_TEST_DOMAIN")
+	if domain == "" {
+		domain = "peach-hat.se"
+	}
+	return domain
 }
 
 func uniqueName(prefix string) string {
@@ -33,14 +40,14 @@ func TestIntegration_ZoneResolution(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
-		t.Fatalf("getZoneID(%q) error: %v", testDomain, err)
+		t.Fatalf("getZoneID(%q) error: %v", getTestDomain(t), err)
 	}
 	if zoneID == "" {
-		t.Fatalf("getZoneID(%q) returned empty zone ID", testDomain)
+		t.Fatalf("getZoneID(%q) returned empty zone ID", getTestDomain(t))
 	}
-	t.Logf("Zone %q resolved to ID %q", testDomain, zoneID)
+	t.Logf("Zone %q resolved to ID %q", getTestDomain(t), zoneID)
 }
 
 func TestIntegration_GetRecords(t *testing.T) {
@@ -48,7 +55,7 @@ func TestIntegration_GetRecords(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -58,7 +65,7 @@ func TestIntegration_GetRecords(t *testing.T) {
 		t.Fatalf("getRecords error: %v", err)
 	}
 
-	t.Logf("Zone %q has %d records", testDomain, len(records))
+	t.Logf("Zone %q has %d records", getTestDomain(t), len(records))
 	for _, r := range records {
 		t.Logf("  %s %s %s (TTL: %d)", r.Type, r.Name, r.Value, r.TTL)
 	}
@@ -69,7 +76,7 @@ func TestIntegration_CreateAndDeleteTXT(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -96,7 +103,7 @@ func TestIntegration_CreateAndDeleteTXT(t *testing.T) {
 		t.Errorf("created.Type = %q, want %q", created.Type, "TXT")
 	}
 	// API returns full name (name + domain), so check it contains our prefix
-	fullName := fmt.Sprintf("%s.%s", name, testDomain)
+	fullName := fmt.Sprintf("%s.%s", name, getTestDomain(t))
 	if created.Name != fullName && created.Name != name {
 		t.Errorf("created.Name = %q, want %q or %q", created.Name, fullName, name)
 	}
@@ -128,7 +135,7 @@ func TestIntegration_CreateUpdateDeleteTXT(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -185,7 +192,7 @@ func TestIntegration_CreateDeleteA(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -222,7 +229,7 @@ func TestIntegration_CreateDeleteCNAME(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -255,7 +262,7 @@ func TestIntegration_CreateDeleteMX(t *testing.T) {
 	client := NewAPIClient(token)
 
 	ctx := context.Background()
-	zoneID, err := client.getZoneID(ctx, testDomain)
+	zoneID, err := client.getZoneID(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("getZoneID error: %v", err)
 	}
@@ -296,7 +303,7 @@ func TestIntegration_ProviderGetRecords(t *testing.T) {
 	provider := &Provider{client: client}
 
 	ctx := context.Background()
-	records, err := provider.GetRecords(ctx, testDomain)
+	records, err := provider.GetRecords(ctx, getTestDomain(t))
 	if err != nil {
 		t.Fatalf("GetRecords error: %v", err)
 	}
@@ -328,7 +335,7 @@ func TestIntegration_ProviderAppendDeleteTXT(t *testing.T) {
 		},
 	}
 
-	created, err := provider.AppendRecords(ctx, testDomain, newRecords)
+	created, err := provider.AppendRecords(ctx, getTestDomain(t), newRecords)
 	if err != nil {
 		t.Fatalf("AppendRecords error: %v", err)
 	}
@@ -338,7 +345,7 @@ func TestIntegration_ProviderAppendDeleteTXT(t *testing.T) {
 	t.Logf("Appended record: %s %s %s", created[0].RR().Type, created[0].RR().Name, created[0].RR().Data)
 
 	// Delete
-	deleted, err := provider.DeleteRecords(ctx, testDomain, created)
+	deleted, err := provider.DeleteRecords(ctx, getTestDomain(t), created)
 	if err != nil {
 		t.Fatalf("DeleteRecords error: %v", err)
 	}
@@ -369,7 +376,7 @@ func TestIntegration_ProviderSetRecords(t *testing.T) {
 		},
 	}
 
-	set1, err := provider.SetRecords(ctx, testDomain, records1)
+	set1, err := provider.SetRecords(ctx, getTestDomain(t), records1)
 	if err != nil {
 		t.Fatalf("SetRecords (create) error: %v", err)
 	}
@@ -385,7 +392,7 @@ func TestIntegration_ProviderSetRecords(t *testing.T) {
 		},
 	}
 
-	set2, err := provider.SetRecords(ctx, testDomain, records2)
+	set2, err := provider.SetRecords(ctx, getTestDomain(t), records2)
 	if err != nil {
 		t.Fatalf("SetRecords (update) error: %v", err)
 	}
@@ -398,7 +405,7 @@ func TestIntegration_ProviderSetRecords(t *testing.T) {
 	t.Logf("SetRecords updated: %s %s", set2[0].RR().Name, set2[0].RR().Data)
 
 	// Cleanup
-	_, err = provider.DeleteRecords(ctx, testDomain, set2)
+	_, err = provider.DeleteRecords(ctx, getTestDomain(t), set2)
 	if err != nil {
 		t.Fatalf("DeleteRecords error: %v", err)
 	}
@@ -409,7 +416,7 @@ func TestIntegration_BadToken(t *testing.T) {
 	client := NewAPIClient("invalid-token-12345")
 
 	ctx := context.Background()
-	_, err := client.getZoneID(ctx, testDomain)
+	_, err := client.getZoneID(ctx, getTestDomain(t))
 	if err == nil {
 		t.Fatal("Expected error with invalid token, got nil")
 	}
@@ -435,7 +442,7 @@ func TestIntegration_APIResponseStructure(t *testing.T) {
 	ctx := context.Background()
 
 	// Test zones response structure
-	resp, err := client.get(ctx, "/dns-zones?name="+testDomain, nil)
+	resp, err := client.get(ctx, "/dns-zones?name="+getTestDomain(t), nil)
 	if err != nil {
 		t.Fatalf("get zones error: %v", err)
 	}
@@ -451,14 +458,14 @@ func TestIntegration_APIResponseStructure(t *testing.T) {
 	}
 
 	if len(result.Data) == 0 {
-		t.Fatalf("Expected at least one zone for %q", testDomain)
+		t.Fatalf("Expected at least one zone for %q", getTestDomain(t))
 	}
 
 	zone := result.Data[0]
 	t.Logf("Zone: ID=%s, Name=%s, Status=%s, RecordCount=%d",
 		zone.ID, zone.Name, zone.Status, zone.RecordCount)
 
-	if zone.Name != testDomain {
-		t.Errorf("zone.Name = %q, want %q", zone.Name, testDomain)
+	if zone.Name != getTestDomain(t) {
+		t.Errorf("zone.Name = %q, want %q", zone.Name, getTestDomain(t))
 	}
 }
