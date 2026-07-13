@@ -1,0 +1,74 @@
+version: 2
+
+linters:
+  enable:
+    - errcheck
+    - errchkjson
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - godoclint
+    - modernize
+    - godox
+    - gosec
+    - canonicalheader
+    - contextcheck
+    - unused
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+    - intrange
+    - grouper
+    - copyloopvar
+    - decorder
+    - funcorder
+    - funlen
+    - goprintffuncname
+    - inamedparam
+    - interfacebloat
+    - iotamixing
+    - goconst
+    - dupl
+    - asciicheck
+    - bidichk
+    - cyclop
+    - gocyclo
+    - gocognit
+    - maintidx
+    - misspell
+    - mnd
+
+  settings:
+    gocognit:
+      min-complexity: 22
+    godoclint:
+      default: all
+      options:
+        max-len:
+          length: 100
+  exclusions:
+    rules:
+      # Exclude some linters from running on test files.
+      - path: _test\.go
+        linters:
+          - gocyclo
+          - goconst
+          - godoclint
+          - funlen
+          - gocognit
+      # G115 integer overflow conversions are safe for DNS record fields
+      # (values come from validated API responses).
+      - linters:
+          - gosec
+        text: "G115"
+      # Record type conversion functions inherently have high complexity
+      # due to type-switching across all supported DNS record types.
+      # Parsing functions use magic numbers inherent to format specifications.
+      - path: records\.go
+        linters:
+          - cyclop
+          - goconst
+          - mnd
+          - funlen

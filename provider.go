@@ -15,18 +15,6 @@ type Provider struct {
 	client *APIClient
 }
 
-// ensureClient lazily initializes the APIClient using sync.Once semantics.
-func (p *Provider) ensureClient() error {
-	if p.client != nil {
-		return nil
-	}
-	if p.APIToken == "" {
-		return fmt.Errorf("missing API token")
-	}
-	p.client = NewAPIClient(p.APIToken)
-	return nil
-}
-
 // GetRecords lists all the records in the zone.
 func (p *Provider) GetRecords(ctx context.Context, zone string) ([]libdns.Record, error) {
 	if err := p.ensureClient(); err != nil {
@@ -152,6 +140,18 @@ func (p *Provider) DeleteRecords(ctx context.Context, zone string, records []lib
 	}
 
 	return deleted, nil
+}
+
+// ensureClient lazily initializes the APIClient using [sync.Once] semantics.
+func (p *Provider) ensureClient() error {
+	if p.client != nil {
+		return nil
+	}
+	if p.APIToken == "" {
+		return fmt.Errorf("missing API token")
+	}
+	p.client = NewAPIClient(p.APIToken)
+	return nil
 }
 
 // findMatchingRecord finds the first record matching name, type, and value.
