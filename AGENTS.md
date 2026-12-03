@@ -4,7 +4,7 @@
 
 Standalone libdns DNS provider for **HostUp** (hostup.se). Implements all four libdns interfaces (`RecordGetter`, `RecordAppender`, `RecordSetter`, `RecordDeleter`) via the HostUp API. Used by `github.com/caddy-dns/hostup` as the underlying DNS provider.
 
-**Status**: Complete. 49 unit tests, 13 integration tests against real HostUp API via `-tags=integration`.
+**Status**: Complete. 58 unit tests, 14 integration tests against real HostUp API via `-tags=integration`.
 
 ## Commands
 
@@ -14,22 +14,22 @@ Standalone libdns DNS provider for **HostUp** (hostup.se). Implements all four l
 | Vet | `go vet ./...` |
 | Format | `gofmt -w .` |
 | Tidy deps | `go mod tidy` |
-| Test | `go test -v ./...` (49 tests, ~0.7s) |
-| Integration | `HOSTUP_API_TOKEN=xxx go test -v -tags=integration ./...` (13 tests, ~60s) |
+| Test | `go test -v ./...` (58 tests, ~0.7s) |
+| Integration | `HOSTUP_API_TOKEN=xxx go test -v -tags=integration ./...` (14 tests, ~60s) |
 | Lint | `/go/bin/golangci-lint run` (v2.15.0, go1.27.4) |
 
 ## Architecture
 
-Single-file Go module (~2329 lines total, ~1057 lines of tests):
+Go module (~2499 lines total, ~1671 lines of tests):
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `provider.go` | 203 | Standalone `Provider` struct with `APIToken`/`*APIClient` fields; `ensureClient()` for lazy init; all 4 libdns interface methods; `findMatchingRecord()`/`findMatchingRecords()` helpers; interface guards |
+| `provider.go` | 218 | Standalone `Provider` struct with `APIToken`/`*APIClient` fields; `ensureClient()` for lazy init; all 4 libdns interface methods; `findMatchingRecord()`/`findMatchingRecords()` helpers (dot-insensitive name match); interface guards |
 | `client.go` | 203 | `APIClient` — HTTP client with Bearer auth, JSON handling, retry logic (429/5xx), RFC 7807 `ProblemDetails` errors |
 | `records.go` | 241 | Record type mapping: `toLibdnsRecord()` returns type-specific structs (Address, TXT, CNAME, MX, etc.); `toHostupRecord()` with type-switch; `parseIP()`, `parseSRV()`, `parseCAA()`, `parseMXValue()` helpers; `hostupRecord` API struct |
-| `zone.go` | 154 | Zone resolution (`getZoneID()` with in-memory cache), CRUD: `getRecords()`, `createRecord()`, `updateRecord()`, `deleteRecord()` |
-| `*_test.go` | 1057 | Unit tests with `httptest.Server` mocks (49 tests total) |
-| `integration_test.go` | 471 | Integration tests against real HostUp API (13 tests, `-tags=integration`) |
+| `zone.go` | 166 | `normalizeZone()` canonicalization; zone resolution (`getZoneID()` with in-memory cache), CRUD: `getRecords()`, `createRecord()`, `updateRecord()`, `deleteRecord()` |
+| `*_test.go` | 1153 | Unit tests with `httptest.Server` mocks (58 tests total) |
+| `integration_test.go` | 518 | Integration tests against real HostUp API (14 tests, `-tags=integration`) |
 
 ### Dependency chain
 
@@ -65,6 +65,7 @@ This module implements the libdns interfaces directly. No template or adapter la
 - **`libdns` at `v1.1.1`** — `Record` is an interface with `RR() RR` method. `RR` struct has `Name`, `TTL`, `Type`, `Data` fields (no `ID`, no `Value`).
 - **HostUp uses zone IDs, not names** — every operation requires resolving zone name → ID first.
 - **Zone cache is in-memory only** — no TTL or eviction; safe for single-process usage.
+- **Zone normalization** — `normalizeZone()` trims a trailing dot and lowercases at every libdns entry point and in `getZoneID()`. Callers such as certmagic pass SOA-derived zones with a trailing dot, but HostUp stores bare, dot-less names, so name matching uses `normalizeName()` (trailing-dot-insensitive). Without this, DNS-01 cleanup silently matched nothing and left `_acme-challenge` records behind.
 - **`ensureClient()` lazy init** — `APIClient` is created on first call, not at construction time.
 - **Tests inject mock clients** — set `p.client` directly in tests (unexported field, same-package access).
 - **Interface guards at bottom of `provider.go`** — verify `Provider` implements `RecordGetter`, `RecordAppender`, `RecordSetter`, `RecordDeleter`.

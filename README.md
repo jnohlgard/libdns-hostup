@@ -74,7 +74,7 @@ func main() {
 
 ## Features
 
-- **Zone resolution** — automatic zone name → ID resolution with in-memory caching
+- **Zone resolution** — automatic zone name → ID resolution with in-memory caching; zones are normalized (trailing dot trimmed, lowercased) to match how HostUp stores them
 - **Retry logic** — automatic retry on 429 (rate limit) and 5xx errors with linear backoff
 - **RFC 7807 errors** — structured error responses from HostUp API
 
