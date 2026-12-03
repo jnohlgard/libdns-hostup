@@ -3,6 +3,7 @@ package hostup
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/libdns/libdns"
 )
@@ -17,6 +18,8 @@ type Provider struct {
 
 // GetRecords lists all the records in the zone.
 func (p *Provider) GetRecords(ctx context.Context, zone string) ([]libdns.Record, error) {
+	zone = normalizeZone(zone)
+
 	if err := p.ensureClient(); err != nil {
 		return nil, err
 	}
@@ -41,6 +44,8 @@ func (p *Provider) GetRecords(ctx context.Context, zone string) ([]libdns.Record
 
 // AppendRecords adds records to the zone. It returns the records that were added.
 func (p *Provider) AppendRecords(ctx context.Context, zone string, records []libdns.Record) ([]libdns.Record, error) {
+	zone = normalizeZone(zone)
+
 	if err := p.ensureClient(); err != nil {
 		return nil, err
 	}
@@ -67,6 +72,8 @@ func (p *Provider) AppendRecords(ctx context.Context, zone string, records []lib
 // SetRecords sets the records in the zone, either by updating existing records or creating new ones.
 // It returns the updated records.
 func (p *Provider) SetRecords(ctx context.Context, zone string, records []libdns.Record) ([]libdns.Record, error) {
+	zone = normalizeZone(zone)
+
 	if err := p.ensureClient(); err != nil {
 		return nil, err
 	}
@@ -110,6 +117,8 @@ func (p *Provider) SetRecords(ctx context.Context, zone string, records []libdns
 
 // DeleteRecords deletes the records from the zone. It returns the records that were deleted.
 func (p *Provider) DeleteRecords(ctx context.Context, zone string, records []libdns.Record) ([]libdns.Record, error) {
+	zone = normalizeZone(zone)
+
 	if err := p.ensureClient(); err != nil {
 		return nil, err
 	}
@@ -154,13 +163,19 @@ func (p *Provider) ensureClient() error {
 	return nil
 }
 
+// normalizeName trims a single trailing dot from an FQDN so that names that
+// differ only by the terminating dot compare equal.
+func normalizeName(name string) string {
+	return strings.TrimSuffix(name, ".")
+}
+
 // findMatchingRecord finds the first record matching name, type, and value.
 func findMatchingRecord(existing []hostupRecord, target libdns.Record, zone string) *hostupRecord {
 	rr := target.RR()
 	targetName := libdns.AbsoluteName(rr.Name, zone)
 	for i := range existing {
 		r := &existing[i]
-		if r.Type == rr.Type && r.Name == targetName {
+		if r.Type == rr.Type && normalizeName(r.Name) == normalizeName(targetName) {
 			// For MX records, compare value without priority
 			if r.Type == "MX" {
 				if _, val, ok := parseMXValue(rr.Data); ok {
@@ -185,7 +200,7 @@ func findMatchingRecords(existing []hostupRecord, target libdns.Record, zone str
 	var matches []hostupRecord
 	for i := range existing {
 		r := &existing[i]
-		if r.Type == rr.Type && r.Name == targetName {
+		if r.Type == rr.Type && normalizeName(r.Name) == normalizeName(targetName) {
 			if r.Value == rr.Data {
 				matches = append(matches, *r)
 			}

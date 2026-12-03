@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -32,9 +33,20 @@ func (c *zoneCache) Set(name, id string) {
 	c.m[name] = id
 }
 
+// normalizeZone returns zone in canonical form: a single trailing dot is
+// trimmed and the name is lowercased. HostUp stores bare, case-insensitive
+// zone names, but callers such as certmagic pass SOA-derived zones with a
+// trailing dot (e.g. "example.com."). Normalizing keeps the zone query, the
+// zone cache key, and record-name construction consistent with the API.
+func normalizeZone(zone string) string {
+	return strings.ToLower(strings.TrimSuffix(zone, "."))
+}
+
 // getZoneID resolves a zone name to its HostUp zone ID.
 // Uses cache to avoid repeated API calls.
 func (c *APIClient) getZoneID(ctx context.Context, zone string) (string, error) {
+	zone = normalizeZone(zone)
+
 	// Check cache first
 	if c.zoneCache != nil {
 		if id, ok := c.zoneCache.Get(zone); ok {
