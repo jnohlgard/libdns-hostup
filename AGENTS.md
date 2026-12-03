@@ -16,7 +16,7 @@ Standalone libdns DNS provider for **HostUp** (hostup.se). Implements all four l
 | Tidy deps | `go mod tidy` |
 | Test | `go test -v ./...` (49 tests, ~0.7s) |
 | Integration | `HOSTUP_API_TOKEN=xxx go test -v -tags=integration ./...` (13 tests, ~60s) |
-| Lint | `/go/bin/golangci-lint run` (v2.12.2, go1.25.1) |
+| Lint | `/go/bin/golangci-lint run` (v2.15.0, go1.27.4) |
 
 ## Architecture
 
@@ -61,7 +61,7 @@ This module implements the libdns interfaces directly. No template or adapter la
 
 ## Conventions & Gotchas
 
-- **Go 1.25.1** — module requires Go 1.25+.
+- **Go 1.27.4** — module requires Go 1.27+.
 - **`libdns` at `v1.1.1`** — `Record` is an interface with `RR() RR` method. `RR` struct has `Name`, `TTL`, `Type`, `Data` fields (no `ID`, no `Value`).
 - **HostUp uses zone IDs, not names** — every operation requires resolving zone name → ID first.
 - **Zone cache is in-memory only** — no TTL or eviction; safe for single-process usage.
