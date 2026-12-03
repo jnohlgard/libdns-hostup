@@ -469,3 +469,50 @@ func TestIntegration_APIResponseStructure(t *testing.T) {
 		t.Errorf("zone.Name = %q, want %q", zone.Name, getTestDomain(t))
 	}
 }
+
+// TestIntegration_ProviderACMETrailingDotZone mirrors certmagic's exact
+// DNS-01 path: the zone is passed with the trailing dot that a public SOA
+// lookup produces. Append must create the record and the subsequent
+// DeleteRecords with the same dotted zone must remove it. Before the fix
+// the delete silently matched nothing, leaving the record behind.
+func TestIntegration_ProviderACMETrailingDotZone(t *testing.T) {
+	token := getTestToken(t)
+	client := NewAPIClient(token)
+
+	provider := &Provider{client: client}
+
+	ctx := context.Background()
+	// Public SOA lookups always return the zone with a trailing dot.
+	zone := getTestDomain(t) + "."
+
+	name := uniqueName("_acme-challenge")
+	keyAuth := fmt.Sprintf("keyauth-%d", time.Now().UnixNano())
+
+	challenge := []libdns.Record{
+		libdns.RR{
+			Type: "TXT",
+			Name: name,
+			Data: keyAuth,
+			TTL:  120 * time.Second,
+		},
+	}
+
+	created, err := provider.AppendRecords(ctx, zone, challenge)
+	if err != nil {
+		t.Fatalf("AppendRecords (SOA zone %q) error: %v", zone, err)
+	}
+	if len(created) != 1 {
+		t.Fatalf("AppendRecords returned %d records, want 1", len(created))
+	}
+	t.Logf("Appended via SOA zone %q: %s %s %s", zone,
+		created[0].RR().Type, created[0].RR().Name, created[0].RR().Data)
+
+	deleted, err := provider.DeleteRecords(ctx, zone, created)
+	if err != nil {
+		t.Fatalf("DeleteRecords (SOA zone %q) error: %v", zone, err)
+	}
+	if len(deleted) != 1 {
+		t.Fatalf("DeleteRecords returned %d records, want 1", len(deleted))
+	}
+	t.Logf("Deleted via SOA zone %q: %s %s", zone, deleted[0].RR().Name, deleted[0].RR().Data)
+}

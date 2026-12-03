@@ -258,3 +258,76 @@ func TestFindMatchingRecord(t *testing.T) {
 		t.Errorf("expected no match, got %+v", match2)
 	}
 }
+
+// TestDeleteRecords_TrailingDotZone is a regression test for the DNS-01
+// leftover bug: certmagic passes the SOA-derived zone with a trailing dot.
+// The mock mimics HostUp, which only recognises the bare zone name and
+// stores records with dot-less FQDNs. Before the fix, the dotted zone made
+// the name match fail silently and the record was never deleted.
+func TestDeleteRecords_TrailingDotZone(t *testing.T) {
+	var zoneQuery string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/dns-zones":
+			// Capture the zone name the provider queried, for assertions.
+			zoneQuery = r.URL.Query().Get("name")
+			_ = json.NewEncoder(w).Encode(hostupZonesResponse{
+				Data: []hostupZone{{ID: "zone_123", Name: "example.com"}},
+			})
+		case "/dns-zones/zone_123/records":
+			if r.Method == http.MethodGet {
+				_ = json.NewEncoder(w).Encode(hostupRecordsResponse{
+					Zone: hostupZone{ID: "zone_123", Name: "example.com"},
+					Records: []hostupRecord{
+						{ID: "rec_1", Type: "TXT", Name: "_acme-challenge.example.com", Value: "token123", TTL: 120},
+					},
+				})
+			}
+		case "/dns-zones/zone_123/records/rec_1":
+			if r.Method == http.MethodDelete {
+				w.WriteHeader(http.StatusNoContent)
+			}
+		default:
+			t.Errorf("unexpected path: %s method: %s", r.URL.Path, r.Method)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	p := &Provider{APIToken: "test-token"}
+	p.client = NewAPIClient("test-token")
+	p.client.baseURL = server.URL
+
+	records := []libdns.Record{
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "token123"},
+	}
+
+	// certmagic passes the SOA-derived zone with a trailing dot.
+	deleted, err := p.DeleteRecords(context.Background(), "example.com.", records)
+	if err != nil {
+		t.Fatalf("DeleteRecords() error = %v", err)
+	}
+	if zoneQuery != "example.com" {
+		t.Errorf("zone query = %q, want %q (trailing dot should be stripped)", zoneQuery, "example.com")
+	}
+	if len(deleted) != 1 {
+		t.Fatalf("got %d deleted records, want 1", len(deleted))
+	}
+}
+
+// TestFindMatchingRecord_TrailingDotZone verifies the dot-insensitive name
+// comparison: a dotted target name must still match a dot-less stored name.
+func TestFindMatchingRecord_TrailingDotZone(t *testing.T) {
+	existing := []hostupRecord{
+		{ID: "rec_2", Type: "TXT", Name: "_acme-challenge.example.com", Value: "token123"},
+	}
+
+	target := libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "token123"}
+	match := findMatchingRecord(existing, target, "example.com.")
+	if match == nil {
+		t.Fatal("expected match for trailing-dot zone, got nil")
+	}
+	if match.ID != "rec_2" {
+		t.Errorf("match ID = %q, want %q", match.ID, "rec_2")
+	}
+}

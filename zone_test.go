@@ -217,3 +217,26 @@ func TestDeleteRecord(t *testing.T) {
 		t.Fatalf("deleteRecord() error = %v", err)
 	}
 }
+
+func TestNormalizeZone(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "bare zone unchanged", input: "example.com", want: "example.com"},
+		{name: "trailing dot trimmed", input: "example.com.", want: "example.com"},
+		{name: "uppercase lowercased", input: "EXAMPLE.COM", want: "example.com"},
+		{name: "mixed case and dot", input: "Example.Com.", want: "example.com"},
+		{name: "multi-label dot", input: "sub.example.com.", want: "sub.example.com"},
+		{name: "empty unchanged", input: "", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := normalizeZone(tt.input); got != tt.want {
+				t.Errorf("normalizeZone(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
